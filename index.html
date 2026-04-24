@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Quest 3 立體方塊互動修正版</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <style>
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #050814;
+      font-family: system-ui, -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+    #overlay {
+      position: fixed; left: 12px; top: 12px; z-index: 9999;
+      max-width: 520px; padding: 12px 14px; border-radius: 14px;
+      color: white; background: rgba(0,0,0,.55);
+      box-shadow: 0 8px 30px rgba(0,0,0,.35);
+      line-height: 1.55; font-size: 14px; pointer-events: none;
+    }
+    #overlay b { color: #aee5ff; }
+    #overlay .ok { color:#b8ffca; }
+    #overlay .warn { color:#ffe2a8; }
+    .a-enter-vr { right: 16px !important; bottom: 16px !important; }
+  </style>
+</head>
+
+<body>
+  <div id="overlay">
+    <b>Quest 3 立體方塊互動修正版</b><br>
+    平面模式：滑鼠 / 手指拖曳畫面可旋轉方塊。<br>
+    VR模式：進入後看正前方，控制器射線碰到方塊並按住可旋轉。<br>
+    <span class="warn">Quest 3 請用 Meta Browser 開啟，網址最好是 https 或 localhost。</span><br>
+    <span id="state" class="ok">狀態：載入中…</span>
+  </div>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true"
+    background="color: #050814"
+    vr-mode-ui="enabled: true"
+    webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+    cursor="rayOrigin: mouse"
+    raycaster="objects: .clickable">
+
+    <a-assets>
+      <a-mixin id="controllerRay"
+        raycaster="objects: .clickable; far: 10"
+        line="color: #7fd7ff; opacity: 0.9">
+      </a-mixin>
+    </a-assets>
+
+    <a-entity id="rig" position="0 0 0">
+      <a-camera id="camera" position="0 1.6 0" look-controls wasd-controls="enabled:false"></a-camera>
+      <a-entity id="leftController" mixin="controllerRay" laser-controls="hand: left"></a-entity>
+      <a-entity id="rightController" mixin="controllerRay" laser-controls="hand: right"></a-entity>
+    </a-entity>
+
+    <a-entity light="type: ambient; color: #b8d8ff; intensity: 0.8"></a-entity>
+    <a-entity light="type: directional; color: #ffffff; intensity: 1.4" position="2 4 2"></a-entity>
+    <a-entity light="type: point; color: #65ccff; intensity: 1.2; distance: 5" position="0 1.8 -1.2"></a-entity>
+
+    <a-plane rotation="-90 0 0" width="8" height="8" color="#11182c"
+      material="roughness: 0.9; metalness: 0.05" position="0 0 -1.5"></a-plane>
+
+    <a-ring position="0 0.02 -1.5" rotation="-90 0 0" radius-inner="0.72"
+      radius-outer="0.74" color="#4eb8ff" material="transparent:true; opacity:0.55"></a-ring>
+
+    <a-entity id="cubeGroup" position="0 1.35 -1.65" rotation="18 28 0">
+      <a-box id="cube" class="clickable" depth="0.65" height="0.65" width="0.65"
+        color="#66c7ff"
+        material="metalness:0.15; roughness:0.2; emissive:#123a66; emissiveIntensity:0.35; transparent:true; opacity:0.96"
+        animation__idle="property: position; dir: alternate; dur: 1700; easing: easeInOutSine; loop: true; to: 0 0.05 0">
+      </a-box>
+      <a-sphere radius="0.58" color="#66c7ff" material="transparent:true; opacity:0.09; side: double"></a-sphere>
+    </a-entity>
+
+    <a-sphere position="-1.5 2.2 -2.8" radius="0.025" color="#d8ecff"></a-sphere>
+    <a-sphere position="1.4 2.6 -3.3" radius="0.018" color="#d8ecff"></a-sphere>
+    <a-sphere position="0.9 1.1 -2.8" radius="0.022" color="#d8ecff"></a-sphere>
+    <a-sphere position="-0.8 1.9 -3.5" radius="0.018" color="#d8ecff"></a-sphere>
+    <a-sphere position="1.8 1.5 -2.2" radius="0.018" color="#d8ecff"></a-sphere>
+  </a-scene>
+
+  <script>
+    const state = document.getElementById('state');
+
+    AFRAME.registerComponent('quest-cube-control', {
+      init: function () {
+        this.cubeGroup = document.querySelector('#cubeGroup');
+        this.cube = document.querySelector('#cube');
+        this.scene = document.querySelector('a-scene');
+
+        this.draggingMouse = false;
+        this.lastX = 0;
+        this.lastY = 0;
+        this.controllerDragging = { leftController: false, rightController: false };
+        this.lastControllerRot = { leftController: null, rightController: null };
+        this.rotation = { x: 18, y: 28, z: 0 };
+
+        const canvasReady = () => {
+          const canvas = this.scene.canvas;
+          if (!canvas) return;
+
+          canvas.addEventListener('pointerdown', (e) => {
+            if (this.scene.is('vr-mode')) return;
+            this.draggingMouse = true;
+            this.lastX = e.clientX;
+            this.lastY = e.clientY;
+          });
+
+          canvas.addEventListener('pointermove', (e) => {
+            if (!this.draggingMouse || this.scene.is('vr-mode')) return;
+            const dx = e.clientX - this.lastX;
+            const dy = e.clientY - this.lastY;
+            this.rotateBy(dy * 0.28, dx * 0.28, 0);
+            this.lastX = e.clientX;
+            this.lastY = e.clientY;
+          });
+
+          const stop = () => { this.draggingMouse = false; };
+          canvas.addEventListener('pointerup', stop);
+          canvas.addEventListener('pointercancel', stop);
+          canvas.addEventListener('pointerleave', stop);
+        };
+
+        if (this.scene.hasLoaded) canvasReady();
+        else this.scene.addEventListener('loaded', canvasReady);
+
+        const setupController = (id) => {
+          const controller = document.getElementById(id);
+
+          controller.addEventListener('raycaster-intersection', (evt) => {
+            const hitCube = evt.detail.els && evt.detail.els.includes(this.cube);
+            controller.dataset.touchingCube = hitCube ? 'yes' : 'no';
+            if (hitCube) this.cube.setAttribute('material', 'emissiveIntensity', 0.9);
+          });
+
+          controller.addEventListener('raycaster-intersection-cleared', () => {
+            controller.dataset.touchingCube = 'no';
+            if (!this.controllerDragging.leftController && !this.controllerDragging.rightController) {
+              this.cube.setAttribute('material', 'emissiveIntensity', 0.35);
+            }
+          });
+
+          controller.addEventListener('triggerdown', () => this.startControllerDrag(id));
+          controller.addEventListener('gripdown', () => this.startControllerDrag(id));
+          controller.addEventListener('selectstart', () => this.startControllerDrag(id));
+
+          controller.addEventListener('triggerup', () => this.stopControllerDrag(id));
+          controller.addEventListener('gripup', () => this.stopControllerDrag(id));
+          controller.addEventListener('selectend', () => this.stopControllerDrag(id));
+        };
+
+        setupController('leftController');
+        setupController('rightController');
+
+        this.scene.addEventListener('enter-vr', () => {
+          state.textContent = '狀態：已進入 VR。看向正前方，使用控制器射線按住方塊旋轉。';
+        });
+
+        this.scene.addEventListener('exit-vr', () => {
+          state.textContent = '狀態：已離開 VR。可用滑鼠或手指拖曳旋轉。';
+        });
+
+        state.textContent = '狀態：載入完成。請按右下角 VR 按鈕進入。';
+      },
+
+      startControllerDrag: function (id) {
+        const controller = document.getElementById(id);
+        if (controller.dataset.touchingCube !== 'yes') return;
+        this.controllerDragging[id] = true;
+        this.lastControllerRot[id] = controller.object3D.rotation.clone();
+        this.cube.setAttribute('scale', '1.08 1.08 1.08');
+        this.cube.setAttribute('material', 'emissiveIntensity', 1.1);
+        state.textContent = '狀態：抓到方塊，移動控制器即可旋轉。';
+      },
+
+      stopControllerDrag: function (id) {
+        this.controllerDragging[id] = false;
+        this.lastControllerRot[id] = null;
+        this.cube.setAttribute('scale', '1 1 1');
+        if (!this.controllerDragging.leftController && !this.controllerDragging.rightController) {
+          this.cube.setAttribute('material', 'emissiveIntensity', 0.35);
+        }
+      },
+
+      rotateBy: function (dx, dy, dz) {
+        this.rotation.x += dx;
+        this.rotation.y += dy;
+        this.rotation.z += dz;
+        this.rotation.x = Math.max(-75, Math.min(75, this.rotation.x));
+        this.cubeGroup.setAttribute('rotation', this.rotation.x + ' ' + this.rotation.y + ' ' + this.rotation.z);
+      },
+
+      tick: function (time, delta) {
+        if (!this.scene.is('vr-mode') && !this.draggingMouse) {
+          this.rotateBy(0, (delta || 16) * 0.015, 0);
+        }
+
+        ['leftController', 'rightController'].forEach((id) => {
+          if (!this.controllerDragging[id]) return;
+
+          const controller = document.getElementById(id);
+          const now = controller.object3D.rotation;
+          const last = this.lastControllerRot[id];
+          if (!last) {
+            this.lastControllerRot[id] = now.clone();
+            return;
+          }
+
+          const dy = THREE.MathUtils.radToDeg(now.y - last.y);
+          const dx = THREE.MathUtils.radToDeg(now.x - last.x);
+          const dz = THREE.MathUtils.radToDeg(now.z - last.z);
+
+          this.rotateBy(dx * 1.7, dy * 1.7, dz * 0.7);
+          this.lastControllerRot[id] = now.clone();
+        });
+      }
+    });
+
+    document.querySelector('a-scene').setAttribute('quest-cube-control', '');
+
+    window.addEventListener('error', (e) => {
+      state.textContent = '狀態：發生錯誤：' + e.message;
+      state.className = 'warn';
+    });
+  </script>
+</body>
+</html>
