@@ -3,227 +3,298 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>Quest 3 立體方塊互動修正版</title>
+  <title>Quest 3 宇宙方光星球：香菇射擊穩定版</title>
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <style>
-    html, body {
-      margin: 0; width: 100%; height: 100%; overflow: hidden;
-      background: #050814;
-      font-family: system-ui, -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#02030a; font-family: system-ui, -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    #hud {
+      position: fixed; z-index: 9999; left: 12px; top: 12px; color: white;
+      background: rgba(0,0,0,.55); border: 1px solid rgba(120,210,255,.45);
+      border-radius: 14px; padding: 12px 14px; min-width: 220px;
+      box-shadow: 0 0 24px rgba(0,180,255,.25); line-height: 1.5; pointer-events:none;
     }
-    #overlay {
-      position: fixed; left: 12px; top: 12px; z-index: 9999;
-      max-width: 520px; padding: 12px 14px; border-radius: 14px;
-      color: white; background: rgba(0,0,0,.55);
-      box-shadow: 0 8px 30px rgba(0,0,0,.35);
-      line-height: 1.55; font-size: 14px; pointer-events: none;
+    #hud b { color:#9de8ff; }
+    #startPanel {
+      position: fixed; inset: 0; z-index: 10000; display:flex; align-items:center; justify-content:center;
+      background: radial-gradient(circle at center, rgba(0,60,120,.65), rgba(0,0,0,.92)); color:white;
+      text-align:center; padding:24px;
     }
-    #overlay b { color: #aee5ff; }
-    #overlay .ok { color:#b8ffca; }
-    #overlay .warn { color:#ffe2a8; }
+    #startBox { max-width: 620px; border:1px solid rgba(140,220,255,.45); border-radius:22px; padding:24px; background:rgba(5,10,25,.78); box-shadow:0 0 45px rgba(0,180,255,.25); }
+    #startBtn { font-size:22px; border:0; border-radius:999px; padding:14px 34px; color:#001018; background:#88e8ff; cursor:pointer; box-shadow:0 0 20px rgba(120,230,255,.65); font-weight:700; }
+    .small { opacity:.85; font-size:14px; }
     .a-enter-vr { right: 16px !important; bottom: 16px !important; }
   </style>
 </head>
-
 <body>
-  <div id="overlay">
-    <b>Quest 3 立體方塊互動修正版</b><br>
-    平面模式：滑鼠 / 手指拖曳畫面可旋轉方塊。<br>
-    VR模式：進入後看正前方，控制器射線碰到方塊並按住可旋轉。<br>
-    <span class="warn">Quest 3 請用 Meta Browser 開啟，網址最好是 https 或 localhost。</span><br>
-    <span id="state" class="ok">狀態：載入中…</span>
+  <div id="startPanel">
+    <div id="startBox">
+      <h1>宇宙方光星球・香菇射擊</h1>
+      <p>右手搖桿移動，右手食指扳機射擊香菇頭。<br>轉動／點擊中央方光星球 +10 分，射中香菇 +2 分，被撞 -1 分。</p>
+      <button id="startBtn">開始遊戲</button>
+      <p class="small">Quest 3 請用 Meta Browser，建議 https 或 localhost 開啟。</p>
+    </div>
+  </div>
+
+  <div id="hud">
+    <b>宇宙方光星球</b><br>
+    分數：<span id="score">0</span><br>
+    時間：<span id="time">60</span> 秒<br>
+    <span class="small">右搖桿：移動｜右扳機：射擊</span><br>
+    <span id="state" class="small">狀態：等待開始</span>
   </div>
 
   <a-scene
-    renderer="antialias: true; colorManagement: true"
-    background="color: #050814"
-    vr-mode-ui="enabled: true"
+    renderer="antialias:true; colorManagement:true"
+    background="color:#02030a"
+    vr-mode-ui="enabled:true"
     webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
     cursor="rayOrigin: mouse"
-    raycaster="objects: .clickable">
+    raycaster="objects: .shootable, .planet">
 
     <a-assets>
-      <a-mixin id="controllerRay"
-        raycaster="objects: .clickable; far: 10"
-        line="color: #7fd7ff; opacity: 0.9">
-      </a-mixin>
+      <a-mixin id="ray" raycaster="objects: .shootable, .planet; far: 30" line="color:#80eaff; opacity:.95"></a-mixin>
     </a-assets>
+
+    <a-entity id="world"></a-entity>
 
     <a-entity id="rig" position="0 0 0">
       <a-camera id="camera" position="0 1.6 0" look-controls wasd-controls="enabled:false"></a-camera>
-      <a-entity id="leftController" mixin="controllerRay" laser-controls="hand: left"></a-entity>
-      <a-entity id="rightController" mixin="controllerRay" laser-controls="hand: right"></a-entity>
+      <a-entity id="leftController" mixin="ray" laser-controls="hand:left"></a-entity>
+      <a-entity id="rightController" mixin="ray" laser-controls="hand:right"></a-entity>
     </a-entity>
 
-    <a-entity light="type: ambient; color: #b8d8ff; intensity: 0.8"></a-entity>
-    <a-entity light="type: directional; color: #ffffff; intensity: 1.4" position="2 4 2"></a-entity>
-    <a-entity light="type: point; color: #65ccff; intensity: 1.2; distance: 5" position="0 1.8 -1.2"></a-entity>
+    <a-entity light="type: ambient; color:#9bc8ff; intensity:.75"></a-entity>
+    <a-entity light="type: directional; color:#ffffff; intensity:1.2" position="2 4 1"></a-entity>
+    <a-entity id="coreLight" light="type: point; color:#20d8ff; intensity:3.5; distance:10" position="0 1.55 -3"></a-entity>
 
-    <a-plane rotation="-90 0 0" width="8" height="8" color="#11182c"
-      material="roughness: 0.9; metalness: 0.05" position="0 0 -1.5"></a-plane>
-
-    <a-ring position="0 0.02 -1.5" rotation="-90 0 0" radius-inner="0.72"
-      radius-outer="0.74" color="#4eb8ff" material="transparent:true; opacity:0.55"></a-ring>
-
-    <a-entity id="cubeGroup" position="0 1.35 -1.65" rotation="18 28 0">
-      <a-box id="cube" class="clickable" depth="0.65" height="0.65" width="0.65"
-        color="#66c7ff"
-        material="metalness:0.15; roughness:0.2; emissive:#123a66; emissiveIntensity:0.35; transparent:true; opacity:0.96"
-        animation__idle="property: position; dir: alternate; dur: 1700; easing: easeInOutSine; loop: true; to: 0 0.05 0">
+    <a-entity id="planetGroup" position="0 1.55 -3" rotation="12 25 0">
+      <a-box id="planet" class="planet clickable" width="1.05" height="1.05" depth="1.05"
+        material="color:#48d7ff; metalness:.65; roughness:.18; emissive:#00bfff; emissiveIntensity:1.05; transparent:true; opacity:.97">
       </a-box>
-      <a-sphere radius="0.58" color="#66c7ff" material="transparent:true; opacity:0.09; side: double"></a-sphere>
+      <a-sphere radius="0.78" material="color:#6ae8ff; transparent:true; opacity:.12; side:double; emissive:#00d8ff; emissiveIntensity:.25"></a-sphere>
+      <a-ring radius-inner="0.98" radius-outer="1.02" rotation="90 0 0" material="color:#9df5ff; transparent:true; opacity:.75; emissive:#00d8ff; emissiveIntensity:1.2"></a-ring>
+      <a-ring radius-inner="1.16" radius-outer="1.19" rotation="20 60 0" material="color:#ff86ff; transparent:true; opacity:.48; emissive:#ff45ff; emissiveIntensity:.8"></a-ring>
     </a-entity>
-
-    <a-sphere position="-1.5 2.2 -2.8" radius="0.025" color="#d8ecff"></a-sphere>
-    <a-sphere position="1.4 2.6 -3.3" radius="0.018" color="#d8ecff"></a-sphere>
-    <a-sphere position="0.9 1.1 -2.8" radius="0.022" color="#d8ecff"></a-sphere>
-    <a-sphere position="-0.8 1.9 -3.5" radius="0.018" color="#d8ecff"></a-sphere>
-    <a-sphere position="1.8 1.5 -2.2" radius="0.018" color="#d8ecff"></a-sphere>
   </a-scene>
 
-  <script>
-    const state = document.getElementById('state');
+<script>
+(function(){
+  const scoreEl = document.getElementById('score');
+  const timeEl = document.getElementById('time');
+  const stateEl = document.getElementById('state');
+  const startPanel = document.getElementById('startPanel');
+  const startBtn = document.getElementById('startBtn');
+  const scene = document.querySelector('a-scene');
+  const world = document.getElementById('world');
+  const rig = document.getElementById('rig');
+  const planetGroup = document.getElementById('planetGroup');
+  const planet = document.getElementById('planet');
+  const rightController = document.getElementById('rightController');
 
-    AFRAME.registerComponent('quest-cube-control', {
-      init: function () {
-        this.cubeGroup = document.querySelector('#cubeGroup');
-        this.cube = document.querySelector('#cube');
-        this.scene = document.querySelector('a-scene');
+  let score = 0, timeLeft = 60, running = false;
+  let enemyTimer = null, countdownTimer = null;
+  let lastShot = 0;
+  const enemies = [];
 
-        this.draggingMouse = false;
-        this.lastX = 0;
-        this.lastY = 0;
-        this.controllerDragging = { leftController: false, rightController: false };
-        this.lastControllerRot = { leftController: null, rightController: null };
-        this.rotation = { x: 18, y: 28, z: 0 };
+  function setScore(v){ score = Math.max(0, v); scoreEl.textContent = score; }
+  function beep(freq=660, dur=.08, type='sine', gain=.07){
+    try{
+      const ctx = window.__audioCtx || (window.__audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.type = type; osc.frequency.value = freq; g.gain.value = gain;
+      osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur);
+    }catch(e){}
+  }
 
-        const canvasReady = () => {
-          const canvas = this.scene.canvas;
-          if (!canvas) return;
+  function createUniverse(){
+    // 遠方星星：使用很多小球，避免外掛粒子造成白畫面
+    for(let i=0;i<360;i++){
+      const star = document.createElement('a-sphere');
+      const r = 18 + Math.random()*18;
+      const theta = Math.random()*Math.PI*2;
+      const y = -4 + Math.random()*14;
+      const x = Math.cos(theta)*r;
+      const z = -8 - Math.sin(theta)*r;
+      const size = 0.012 + Math.random()*0.035;
+      star.setAttribute('position', `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`);
+      star.setAttribute('radius', size.toFixed(3));
+      const colors = ['#ffffff','#aee8ff','#ffd6ff','#fff2b8'];
+      const c = colors[Math.floor(Math.random()*colors.length)];
+      star.setAttribute('material', `color:${c}; emissive:${c}; emissiveIntensity:${1+Math.random()*1.5}`);
+      world.appendChild(star);
+    }
+    // 星雲：半透明大圓片分層
+    const nebulaData = [
+      ['-7 3 -14','6 4','#345cff',.18], ['6 2.5 -13','7 5','#ff4ed8',.15],
+      ['0 5 -18','10 4','#20d8ff',.12], ['-3 .8 -10','5 3','#ff8844',.12],
+      ['8 5 -20','8 6','#9b48ff',.13], ['-9 5 -22','9 5','#1ec8ff',.10]
+    ];
+    nebulaData.forEach((n, idx)=>{
+      const p = document.createElement('a-circle');
+      p.setAttribute('position', n[0]);
+      p.setAttribute('rotation', `0 0 ${idx*37}`);
+      p.setAttribute('scale', `${n[1]} ${n[2]} 1`);
+      p.setAttribute('material', `color:${n[3]}; transparent:true; opacity:${n[4]}; side:double; depthWrite:false; blending:additive`);
+      world.appendChild(p);
+    });
+    // 遠方行星與平台
+    const platform = document.createElement('a-cylinder');
+    platform.setAttribute('position','0 -0.02 -3');
+    platform.setAttribute('radius','5.5'); platform.setAttribute('height','0.04');
+    platform.setAttribute('material','color:#071225; metalness:.4; roughness:.35; emissive:#003a66; emissiveIntensity:.2; transparent:true; opacity:.86');
+    world.appendChild(platform);
+    ['-8 2 -18 1.2 #315cff','9 3 -22 1.6 #3a2b8a','-10 -1 -15 .8 #884422'].forEach(s=>{
+      const [x,y,z,r,c] = s.split(' ');
+      const pl = document.createElement('a-sphere');
+      pl.setAttribute('position', `${x} ${y} ${z}`); pl.setAttribute('radius', r);
+      pl.setAttribute('material', `color:${c}; emissive:${c}; emissiveIntensity:.15; roughness:.7`);
+      world.appendChild(pl);
+    });
+  }
 
-          canvas.addEventListener('pointerdown', (e) => {
-            if (this.scene.is('vr-mode')) return;
-            this.draggingMouse = true;
-            this.lastX = e.clientX;
-            this.lastY = e.clientY;
-          });
+  function flashPlanet(){
+    setScore(score + 10);
+    beep(880,.08,'triangle',.08); beep(1320,.05,'sine',.05);
+    planet.setAttribute('material','emissiveIntensity',3.2);
+    planetGroup.setAttribute('scale','1.15 1.15 1.15');
+    setTimeout(()=>{ planet.setAttribute('material','emissiveIntensity',1.05); planetGroup.setAttribute('scale','1 1 1'); },160);
+  }
 
-          canvas.addEventListener('pointermove', (e) => {
-            if (!this.draggingMouse || this.scene.is('vr-mode')) return;
-            const dx = e.clientX - this.lastX;
-            const dy = e.clientY - this.lastY;
-            this.rotateBy(dy * 0.28, dx * 0.28, 0);
-            this.lastX = e.clientX;
-            this.lastY = e.clientY;
-          });
+  function makeMushroom(){
+    const e = document.createElement('a-entity');
+    e.classList.add('shootable');
+    const x = (Math.random()-.5)*8;
+    const z = -5 - Math.random()*7;
+    const y = .8 + Math.random()*1.6;
+    e.setAttribute('position', `${x} ${y} ${z}`);
+    e.setAttribute('scale', '.8 .8 .8');
+    e.innerHTML = `
+      <a-sphere class="shootable" position="0 .18 0" radius=".28" scale="1.35 .7 1.35" material="color:#8b2b22; roughness:.55; metalness:.05; emissive:#2b0505; emissiveIntensity:.12"></a-sphere>
+      <a-sphere class="shootable" position="-.16 .28 .16" radius=".055" material="color:#f8e0c0; roughness:.5"></a-sphere>
+      <a-sphere class="shootable" position=".08 .32 .2" radius=".045" material="color:#f8e0c0; roughness:.5"></a-sphere>
+      <a-sphere class="shootable" position=".20 .20 -.08" radius=".05" material="color:#f8e0c0; roughness:.5"></a-sphere>
+      <a-cylinder class="shootable" position="0 -.15 0" radius=".13" height=".46" material="color:#e4c9a5; roughness:.8"></a-cylinder>
+      <a-sphere class="shootable" position="-.08 -.06 .13" radius=".025" material="color:#111; emissive:#ffcc44; emissiveIntensity:.4"></a-sphere>
+      <a-sphere class="shootable" position=".08 -.06 .13" radius=".025" material="color:#111; emissive:#ffcc44; emissiveIntensity:.4"></a-sphere>
+      <a-box class="shootable" position="0 -.13 .14" width=".14" height=".025" depth=".012" material="color:#1a0a0a"></a-box>
+    `;
+    e.dataset.alive = '1';
+    e.dataset.hitCooldown = '0';
+    scene.appendChild(e);
+    enemies.push(e);
+  }
 
-          const stop = () => { this.draggingMouse = false; };
-          canvas.addEventListener('pointerup', stop);
-          canvas.addEventListener('pointercancel', stop);
-          canvas.addEventListener('pointerleave', stop);
-        };
+  function explodeAt(pos){
+    beep(120,.12,'sawtooth',.07);
+    for(let i=0;i<12;i++){
+      const p = document.createElement('a-sphere');
+      p.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+      p.setAttribute('radius', `${0.035+Math.random()*0.04}`);
+      const c = Math.random()>.5 ? '#ff9a27' : '#66eaff';
+      p.setAttribute('material', `color:${c}; emissive:${c}; emissiveIntensity:2; transparent:true; opacity:.9`);
+      scene.appendChild(p);
+      const tx = pos.x + (Math.random()-.5)*1.2;
+      const ty = pos.y + (Math.random()-.5)*1.2;
+      const tz = pos.z + (Math.random()-.5)*1.2;
+      p.setAttribute('animation__move', `property: position; to:${tx} ${ty} ${tz}; dur:420; easing:easeOutQuad`);
+      p.setAttribute('animation__fade', `property: material.opacity; to:0; dur:420; easing:easeOutQuad`);
+      setTimeout(()=>p.remove(),460);
+    }
+  }
 
-        if (this.scene.hasLoaded) canvasReady();
-        else this.scene.addEventListener('loaded', canvasReady);
+  function shoot(){
+    const now = performance.now(); if(now-lastShot < 160) return; lastShot = now;
+    beep(520,.04,'square',.035);
+    const rc = rightController.components.raycaster;
+    if(!rc || !rc.intersections || rc.intersections.length===0) return;
+    const hit = rc.intersections[0];
+    if(!hit.object || !hit.object.el) return;
+    const el = hit.object.el;
+    if(el.classList.contains('planet') || el.id === 'planet') { flashPlanet(); return; }
+    let target = el;
+    while(target && target.tagName && target.tagName.toLowerCase() !== 'a-scene'){
+      if(target.dataset && target.dataset.alive === '1') break;
+      target = target.parentElement;
+    }
+    if(target && target.dataset && target.dataset.alive === '1'){
+      target.dataset.alive = '0';
+      setScore(score + 2);
+      const pos = target.object3D.position.clone();
+      explodeAt(pos);
+      target.remove();
+    }
+  }
 
-        const setupController = (id) => {
-          const controller = document.getElementById(id);
-
-          controller.addEventListener('raycaster-intersection', (evt) => {
-            const hitCube = evt.detail.els && evt.detail.els.includes(this.cube);
-            controller.dataset.touchingCube = hitCube ? 'yes' : 'no';
-            if (hitCube) this.cube.setAttribute('material', 'emissiveIntensity', 0.9);
-          });
-
-          controller.addEventListener('raycaster-intersection-cleared', () => {
-            controller.dataset.touchingCube = 'no';
-            if (!this.controllerDragging.leftController && !this.controllerDragging.rightController) {
-              this.cube.setAttribute('material', 'emissiveIntensity', 0.35);
-            }
-          });
-
-          controller.addEventListener('triggerdown', () => this.startControllerDrag(id));
-          controller.addEventListener('gripdown', () => this.startControllerDrag(id));
-          controller.addEventListener('selectstart', () => this.startControllerDrag(id));
-
-          controller.addEventListener('triggerup', () => this.stopControllerDrag(id));
-          controller.addEventListener('gripup', () => this.stopControllerDrag(id));
-          controller.addEventListener('selectend', () => this.stopControllerDrag(id));
-        };
-
-        setupController('leftController');
-        setupController('rightController');
-
-        this.scene.addEventListener('enter-vr', () => {
-          state.textContent = '狀態：已進入 VR。看向正前方，使用控制器射線按住方塊旋轉。';
-        });
-
-        this.scene.addEventListener('exit-vr', () => {
-          state.textContent = '狀態：已離開 VR。可用滑鼠或手指拖曳旋轉。';
-        });
-
-        state.textContent = '狀態：載入完成。請按右下角 VR 按鈕進入。';
-      },
-
-      startControllerDrag: function (id) {
-        const controller = document.getElementById(id);
-        if (controller.dataset.touchingCube !== 'yes') return;
-        this.controllerDragging[id] = true;
-        this.lastControllerRot[id] = controller.object3D.rotation.clone();
-        this.cube.setAttribute('scale', '1.08 1.08 1.08');
-        this.cube.setAttribute('material', 'emissiveIntensity', 1.1);
-        state.textContent = '狀態：抓到方塊，移動控制器即可旋轉。';
-      },
-
-      stopControllerDrag: function (id) {
-        this.controllerDragging[id] = false;
-        this.lastControllerRot[id] = null;
-        this.cube.setAttribute('scale', '1 1 1');
-        if (!this.controllerDragging.leftController && !this.controllerDragging.rightController) {
-          this.cube.setAttribute('material', 'emissiveIntensity', 0.35);
-        }
-      },
-
-      rotateBy: function (dx, dy, dz) {
-        this.rotation.x += dx;
-        this.rotation.y += dy;
-        this.rotation.z += dz;
-        this.rotation.x = Math.max(-75, Math.min(75, this.rotation.x));
-        this.cubeGroup.setAttribute('rotation', this.rotation.x + ' ' + this.rotation.y + ' ' + this.rotation.z);
-      },
-
-      tick: function (time, delta) {
-        if (!this.scene.is('vr-mode') && !this.draggingMouse) {
-          this.rotateBy(0, (delta || 16) * 0.015, 0);
-        }
-
-        ['leftController', 'rightController'].forEach((id) => {
-          if (!this.controllerDragging[id]) return;
-
-          const controller = document.getElementById(id);
-          const now = controller.object3D.rotation;
-          const last = this.lastControllerRot[id];
-          if (!last) {
-            this.lastControllerRot[id] = now.clone();
-            return;
-          }
-
-          const dy = THREE.MathUtils.radToDeg(now.y - last.y);
-          const dx = THREE.MathUtils.radToDeg(now.x - last.x);
-          const dz = THREE.MathUtils.radToDeg(now.z - last.z);
-
-          this.rotateBy(dx * 1.7, dy * 1.7, dz * 0.7);
-          this.lastControllerRot[id] = now.clone();
-        });
+  AFRAME.registerComponent('game-loop', {
+    tick: function(time, delta){
+      if(!running) return;
+      delta = Math.min(delta || 16, 40) / 1000;
+      // 星球自轉
+      planetGroup.object3D.rotation.y += delta * .75;
+      planetGroup.object3D.rotation.x += delta * .22;
+      // 右手搖桿移動：讀取原生 gamepad，比 thumbstick-controls 穩定
+      const gp = rightController.components['tracked-controls'] && rightController.components['tracked-controls'].controller;
+      if(gp && gp.axes && gp.axes.length >= 4){
+        const ax = Math.abs(gp.axes[2]) > .12 ? gp.axes[2] : 0;
+        const ay = Math.abs(gp.axes[3]) > .12 ? gp.axes[3] : 0;
+        const speed = 1.6;
+        const yaw = document.getElementById('camera').object3D.getWorldDirection(new THREE.Vector3());
+        yaw.y = 0; yaw.normalize();
+        const right = new THREE.Vector3().crossVectors(yaw, new THREE.Vector3(0,1,0)).normalize();
+        rig.object3D.position.add(right.multiplyScalar(ax * speed * delta));
+        rig.object3D.position.add(yaw.multiplyScalar(-ay * speed * delta));
       }
-    });
+      // 敵人往玩家移動與撞擊
+      for(let i=enemies.length-1;i>=0;i--){
+        const e = enemies[i];
+        if(!e.parentNode || e.dataset.alive !== '1'){ enemies.splice(i,1); continue; }
+        const pos = e.object3D.position;
+        const player = rig.object3D.position.clone(); player.y = 1.25;
+        const dir = player.sub(pos); const dist = dir.length();
+        if(dist > .01){ dir.normalize(); pos.add(dir.multiplyScalar(delta * (.45 + timeLeft/180))); }
+        e.object3D.rotation.y += delta * 2.5;
+        e.object3D.position.y += Math.sin(time/240 + i) * .0025;
+        if(dist < .62){
+          const last = Number(e.dataset.hitCooldown || 0);
+          if(time - last > 800){
+            e.dataset.hitCooldown = String(time);
+            setScore(score - 1); beep(190,.08,'sawtooth',.045);
+          }
+        }
+      }
+    }
+  });
 
-    document.querySelector('a-scene').setAttribute('quest-cube-control', '');
+  function startGame(){
+    startPanel.style.display='none';
+    running = true; setScore(0); timeLeft = 60; timeEl.textContent = timeLeft;
+    stateEl.textContent = '狀態：遊戲進行中';
+    try{ const ctx = window.__audioCtx || (window.__audioCtx = new (window.AudioContext || window.webkitAudioContext)()); ctx.resume(); }catch(e){}
+    if(enemyTimer) clearInterval(enemyTimer); if(countdownTimer) clearInterval(countdownTimer);
+    enemyTimer = setInterval(()=>{ if(running && enemies.length < 18) makeMushroom(); }, 850);
+    countdownTimer = setInterval(()=>{
+      if(!running) return;
+      timeLeft--; timeEl.textContent = timeLeft;
+      if(timeLeft <= 0){
+        running = false; clearInterval(enemyTimer); clearInterval(countdownTimer);
+        stateEl.textContent = '狀態：遊戲結束';
+        alert('遊戲結束！你的分數：' + score);
+        startPanel.style.display='flex';
+        document.querySelector('#startBox h1').textContent = '遊戲結束：' + score + ' 分';
+        startBtn.textContent = '再玩一次';
+        enemies.splice(0).forEach(e=>e.remove());
+      }
+    }, 1000);
+  }
 
-    window.addEventListener('error', (e) => {
-      state.textContent = '狀態：發生錯誤：' + e.message;
-      state.className = 'warn';
-    });
-  </script>
+  planet.addEventListener('click', flashPlanet);
+  planet.addEventListener('mousedown', flashPlanet);
+  rightController.addEventListener('triggerdown', shoot);
+  rightController.addEventListener('selectstart', shoot);
+  startBtn.addEventListener('click', startGame);
+  scene.addEventListener('loaded', ()=>{ createUniverse(); scene.setAttribute('game-loop',''); stateEl.textContent='狀態：載入完成'; });
+  window.addEventListener('error', e=>{ stateEl.textContent = '錯誤：' + e.message; console.error(e); });
+})();
+</script>
 </body>
 </html>
